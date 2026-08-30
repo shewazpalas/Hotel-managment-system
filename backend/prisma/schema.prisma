@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  SUPER_ADMIN
+  MANAGER
+  WAITER
+  shef
+  CASHIER
+}
+ 
+model User {
+  id        Int        @id @default(autoincrement())
+  name      String
+  email     String     @unique
+  phone     String     @unique
+  password  String
+  role      Role       @default(USER)
+  bookings  Booking[]
+  sales     Sale[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Room {
+  id            String    @id @default(uuid())
+  roomNumber    String    @unique
+  type          String    // e.g., 'Single', 'Double', 'Suite'
+  price         Float
+  isAvailable   Boolean   @default(true)
+  bookings      Booking[]
+}
+
+model Booking {
+  id           String   @id @default(uuid())
+  userId       Int
+  roomId       String
+  checkInDate  DateTime
+  checkOutDate DateTime
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  room Room @relation(fields: [roomId], references: [id])
+}
+
+model MenuItem {
+  id          Int        @id @default(autoincrement())
+  name        String
+  category    String     // e.g., 'Food', 'Beverage'
+  price       Float
+  isAvailable Boolean    @default(true)
+  sales       SaleItem[]
+}
+
+model Sale {
+  id          Int        @id @default(autoincrement())
+  totalAmount Float
+  employeeId  Int
+  createdAt   DateTime   @default(now())
+  
+  employee    User       @relation(fields: [employeeId], references: [id])
+  items       SaleItem[]
+}
+
+model SaleItem {
+  id          Int      @id @default(autoincrement())
+  saleId      Int
+  menuItemId  Int
+  quantity    Int
+  priceAtTime Float
+
+  sale        Sale     @relation(fields: [saleId], references: [id])
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+model RolePermission {
+  id         Int    @id @default(autoincrement())
+  role       Role
+  permission String // e.g. 'MANAGE_EMPLOYEES', 'MANAGE_MENU', 'MANAGE_ROOMS', 'VIEW_SALES', 'MANAGE_PERMISSIONS'
+  
+  @@unique([role, permission])
+}

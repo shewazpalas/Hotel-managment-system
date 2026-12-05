@@ -11,13 +11,26 @@ datasource db {
   provider = "postgresql"
 }
 
+
+
 enum Role {
   USER
   SUPER_ADMIN
   MANAGER
   WAITER
-  shef
+  CHEF
   CASHIER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum BookingPaymentStatus {
+  UNPAID
+  PAID
 }
  
 model User {
@@ -26,10 +39,12 @@ model User {
   email     String     @unique
   phone     String     @unique
   password  String
-  role      Role       @default(USER)
-  bookings  Booking[]
-  sales     Sale[]
-  createdAt DateTime   @default(now())
+  role          Role          @default(USER)
+  bookings      Booking[]
+  sales         Sale[]
+  menuRequests  MenuRequest[]
+  housekeepingTasks HousekeepingTask[]
+  createdAt     DateTime      @default(now())
   updatedAt DateTime   @updatedAt
 }
 
@@ -40,28 +55,62 @@ model Room {
   price         Float
   isAvailable   Boolean   @default(true)
   bookings      Booking[]
+  housekeepingTasks HousekeepingTask[]
 }
 
 model Booking {
-  id           String   @id @default(uuid())
+  id           String               @id @default(uuid())
   userId       Int
   roomId       String
   checkInDate  DateTime
   checkOutDate DateTime
-  createdAt    DateTime @default(now())
+  status       BookingStatus        @default(PENDING)
+  totalAmount  Float                @default(0)
+  paymentStatus BookingPaymentStatus @default(UNPAID)
+  createdAt    DateTime             @default(now())
 
   // Relations
   user User @relation(fields: [userId], references: [id])
   room Room @relation(fields: [roomId], references: [id])
+  invoice Invoice?
+}
+
+enum MenuRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model MenuRequest {
+  id          Int                 @id @default(autoincrement())
+  userId      Int
+  status      MenuRequestStatus   @default(PENDING)
+  totalAmount Float
+  createdAt   DateTime            @default(now())
+
+  user        User                @relation(fields: [userId], references: [id])
+  items       MenuRequestItem[]
+}
+
+model MenuRequestItem {
+  id            Int         @id @default(autoincrement())
+  menuRequestId Int
+  menuItemId    Int
+  quantity      Int
+  priceAtTime   Float
+
+  menuRequest   MenuRequest @relation(fields: [menuRequestId], references: [id])
+  menuItem      MenuItem    @relation(fields: [menuItemId], references: [id])
 }
 
 model MenuItem {
   id          Int        @id @default(autoincrement())
   name        String
   category    String     // e.g., 'Food', 'Beverage'
-  price       Float
-  isAvailable Boolean    @default(true)
-  sales       SaleItem[]
+  price            Float
+  isAvailable      Boolean           @default(true)
+  sales            SaleItem[]
+  menuRequestItems MenuRequestItem[]
 }
 
 model Sale {
@@ -91,4 +140,71 @@ model RolePermission {
   permission String // e.g. 'MANAGE_EMPLOYEES', 'MANAGE_MENU', 'MANAGE_ROOMS', 'VIEW_SALES', 'MANAGE_PERMISSIONS'
   
   @@unique([role, permission])
+}
+
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String?  @unique
+  phone     String   @unique
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// --- NEW HOTEL MANAGEMENT MODELS ---
+
+enum HousekeepingStatus {
+  CLEAN
+  NEEDS_CLEANING
+  CLEANING_IN_PROGRESS
+  OUT_OF_ORDER
+}
+
+model HousekeepingTask {
+  id          Int                 @id @default(autoincrement())
+  roomId      String
+  employeeId  Int?
+  status      HousekeepingStatus  @default(NEEDS_CLEANING)
+  notes       String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  room        Room                @relation(fields: [roomId], references: [id])
+  employee    User?               @relation(fields: [employeeId], references: [id])
+}
+
+model InventoryItem {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String   // e.g., 'Kitchen', 'Cleaning', 'Toiletries'
+  quantity    Int      @default(0)
+  unit        String   // e.g., 'kg', 'bottles', 'pieces'
+  reorderLevel Int     @default(10)
+  updatedAt   DateTime @updatedAt
+}
+
+model Invoice {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique
+  totalRoomCharges Float
+  totalPOSCharges  Float
+  grandTotal  Float
+  isPaid      Boolean  @default(false)
+  chapaRef    String?  // For Chapa payment integration
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
 }

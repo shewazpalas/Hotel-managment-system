@@ -1,19 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import RoomApi from '../../Api/RoomApi';
+import MenuRequestApi from '../../Api/MenuRequestApi';
 
-const Home = ({ onBookNow }) => {
+const Home = () => {
   const [rooms, setRooms] = useState([]);
   const [menu, setMenu] = useState([]);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    fetch('http://localhost:3001/rooms')
-      .then(res => res.json())
-      .then(data => setRooms(data))
-      .catch(console.error);
-
-    fetch('http://localhost:3001/menu')
-      .then(res => res.json())
-      .then(data => setMenu(data))
-      .catch(console.error);
+    RoomApi.getRooms().then(setRooms).catch(console.error);
+    MenuRequestApi.getMenu().then(setMenu).catch(console.error);
   }, []);
 
   return (
@@ -35,7 +32,7 @@ const Home = ({ onBookNow }) => {
             Experience unparalleled elegance and comfort in the heart of the city. Your perfect getaway awaits.
           </p>
           <button 
-            onClick={onBookNow}
+            onClick={() => navigate('/booking')}
             className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full overflow-hidden shadow-2xl transition-all hover:scale-105"
           >
             <div className="absolute inset-0 w-0 bg-blue-600 transition-all duration-[250ms] ease-out group-hover:w-full opacity-10"></div>
@@ -123,7 +120,7 @@ const Home = ({ onBookNow }) => {
                     </div>
                     <p className="text-gray-500 text-sm mb-4">Room #{room.roomNumber}</p>
                     {room.isAvailable ? (
-                      <button onClick={onBookNow} className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium">Book Now</button>
+                      <button onClick={() => navigate('/booking')} className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium">Book Now</button>
                     ) : (
                       <button disabled className="w-full py-2 bg-gray-300 text-gray-500 rounded-lg cursor-not-allowed font-medium">Booked</button>
                     )}
@@ -205,7 +202,7 @@ const Home = ({ onBookNow }) => {
         <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">Ready for an unforgettable stay?</h2>
         <p className="text-gray-400 mb-10 max-w-2xl mx-auto">Book directly with us for the best rates and exclusive complimentary perks during your visit.</p>
         <button 
-          onClick={onBookNow}
+          onClick={() => navigate('/booking')}
           className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors shadow-lg shadow-blue-600/30"
         >
           Reserve Your Room Now

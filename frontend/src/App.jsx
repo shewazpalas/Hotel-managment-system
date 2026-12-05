@@ -1,99 +1,140 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Routes, Route, Outlet, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
-import Booking from './pages/Booking';
-import Login from './pages/Login';
+import AboutUs from './pages/AboutUs';
 import AdminDashboard from './pages/AdminDashboard';
-import EmployeeDashboard from './pages/EmployeeDashboard';
+import LoginPage from '../Pages/AuthPages';
+import BookingPages from '../Pages/BookingPages';
+import MenuReqestPages from '../Pages/MenuReqestPages';
+import ContactPages from '../Pages/ContactPages';
+import SalesPages from '../Pages/SalesPages';
+import HousekeepingPage from '../Pages/HouseKeepingPages';
+import InventoryPage from '../Pages/InventoryPages';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import AuthApi from '../Api/AuthApi';
+
+const PublicLayout = () => {
+  return (
+    <div className="min-h-screen flex flex-col bg-gray-50">
+      <Navbar />
+      <main className="flex-grow">
+        <Outlet />
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+const AdminRoute = ({ token, user, children }) => {
+  if (!token || !user) return <Navigate to="/login" />;
+  if (user.role !== 'SUPER_ADMIN' && user.role !== 'MANAGER') return <Navigate to="/" />;
+  return children;
+};
+
+const EmployeeRoute = ({ token, user, children }) => {
+  if (!token || !user) return <Navigate to="/login" />;
+  if (!['WAITER', 'CHEF', 'CASHIER'].includes(user.role)) return <Navigate to="/" />;
+  return children;
+};
 
 const App = () => {
-  const [currentPage, setCurrentPage] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem('user');
-      if (savedUser) {
-        const parsed = JSON.parse(savedUser);
-        if (parsed.role === 'SUPER_ADMIN' || parsed.role === 'MANAGER') return 'admin';
-        if (['WAITER', 'CHEF', 'CASHIER'].includes(parsed.role)) return 'employee';
-      }
-    } catch (e) {}
-    return 'home';
-  });
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('user');
     return saved ? JSON.parse(saved) : null;
   });
+
   const [token, setToken] = useState(() => {
     return localStorage.getItem('token') || null;
   });
 
-  const handleLogin = (userData, userToken) => {
-    setUser(userData);
-    setToken(userToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    localStorage.setItem('token', userToken);
-    
-    if (userData.role === 'SUPER_ADMIN' || userData.role === 'MANAGER') {
-      setCurrentPage('admin');
-    } else if (['WAITER', 'CHEF', 'CASHIER'].includes(userData.role)) {
-      setCurrentPage('employee');
-    } else {
-      setCurrentPage('home');
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const saved = localStorage.getItem('user');
+      setUser(saved ? JSON.parse(saved) : null);
+      setToken(localStorage.getItem('token') || null);
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('auth-change', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('auth-change', handleStorageChange);
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    const currentToken = token || localStorage.getItem('token');
+    const currentRefreshToken = localStorage.getItem('refreshToken');
+    try {
+      if (currentToken || currentRefreshToken) {
+        await AuthApi.logoutUser(currentToken, currentRefreshToken);
+      }
+    } catch {
+      // Clear local session even if server logout request fails
+    } finally {
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
+      window.dispatchEvent(new Event('auth-change'));
     }
   };
 
-  const handleLogout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
-    setCurrentPage('home');
-  };
-
   return (
-    <>
-      {/* Simple global nav bar for authentication state */}
-      {currentPage !== 'admin' && currentPage !== 'employee' && currentPage !== 'login' && (
-        <div className="absolute top-0 right-0 p-4 z-50">
-          {user ? (
-            <div className="flex items-center gap-4">
-              <span className="text-white font-medium bg-black/30 px-3 py-1 rounded-full">Hello, {user.name}</span>
-              
-              {(user.role === 'SUPER_ADMIN' || user.role === 'MANAGER') && (
-                <button onClick={() => setCurrentPage('admin')} className="text-sm bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700">Admin Dashboard</button>
-              )}
-              {['WAITER', 'CHEF', 'CASHIER'].includes(user.role) && (
-                <button onClick={() => setCurrentPage('employee')} className="text-sm bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700">POS Dashboard</button>
-              )}
+    <Routes>
+      {/* Public Pages with Navbar and Footer */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/booking" element={token ? <BookingPages.BookingPage token={token} /> : <Navigate to="/login" />} />
+        <Route path="/menu" element={<MenuReqestPages.MenuPage token={token} />} />
+        <Route path="/about" element={<AboutUs />} />
+        <Route path="/contact" element={<ContactPages.ContactUsPage />} />
+        <Route path="/my-bookings" element={token ? <BookingPages.MyBookingsPage token={token} /> : <Navigate to="/login" />} />
+      </Route>
 
-              <button onClick={handleLogout} className="text-sm bg-red-600 text-white px-4 py-2 rounded shadow hover:bg-red-700">Logout</button>
-            </div>
-          ) : (
-            <button 
-              onClick={() => setCurrentPage('login')}
-              className="text-sm bg-white/20 backdrop-blur text-white border border-white/40 px-6 py-2 rounded-full hover:bg-white hover:text-blue-900 transition font-semibold"
-            >
-              Sign In
-            </button>
-          )}
-        </div>
-      )}
+      {/* Auth and Dashboards */}
+      <Route path="/login" element={<LoginPage />} />
 
-      {currentPage === 'home' && (
-        <Home 
-          onBookNow={() => {
-            if (token) {
-              setCurrentPage('booking');
-            } else {
-              setCurrentPage('login');
-            }
-          }} 
-        />
-      )}
-      {currentPage === 'booking' && <Booking onBackHome={() => setCurrentPage('home')} token={token} />}
-      {currentPage === 'login' && <Login onLogin={handleLogin} onBackHome={() => setCurrentPage('home')} />}
-      {currentPage === 'admin' && <AdminDashboard token={token} onLogout={handleLogout} />}
-      {currentPage === 'employee' && <EmployeeDashboard token={token} onLogout={handleLogout} />}
-    </>
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute token={token} user={user}>
+            <AdminDashboard token={token} onLogout={handleLogout} />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/housekeeping"
+        element={
+          <AdminRoute token={token} user={user}>
+            <HousekeepingPage token={token} />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/inventory"
+        element={
+          <AdminRoute token={token} user={user}>
+            <InventoryPage token={token} />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/employee"
+        element={
+          <EmployeeRoute token={token} user={user}>
+            <SalesPages.EmployeeSalesPage token={token} onLogout={handleLogout} />
+          </EmployeeRoute>
+        }
+      />
+    </Routes>
   );
-}
+};
 
 export default App;

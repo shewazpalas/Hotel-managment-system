@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import prisma from "../config/prisma.js";
 import jwtHelper from "../config/jwt.js";
+import permissionsConfig from "../config/permissions.js";
 
 /**
  * Registers a new user account and returns the user without password plus JWT tokens.
@@ -22,9 +23,10 @@ async function register(req, res) {
         });
 
         const { accessToken, refreshToken } = await jwtHelper.issueTokenPair(user);
+        const permissions = await permissionsConfig.getPermissionsForRole(user.role);
         const { password: _, ...safeUser } = user;
 
-        res.json({ user: safeUser, token: accessToken, refreshToken });
+        res.json({ user: { ...safeUser, permissions }, token: accessToken, refreshToken });
     } catch (error) {
         if (error.code === "P2002") {
             return res.status(400).json({ message: "Email or phone number already in use" });
@@ -58,9 +60,10 @@ async function login(req, res) {
         }
 
         const { accessToken, refreshToken } = await jwtHelper.issueTokenPair(user);
+        const permissions = await permissionsConfig.getPermissionsForRole(user.role);
         const { password: _, ...safeUser } = user;
 
-        res.json({ user: safeUser, token: accessToken, refreshToken });
+        res.json({ user: { ...safeUser, permissions }, token: accessToken, refreshToken });
     } catch (error) {
         console.error("[Auth] Login error:", {
             code: error.code,
@@ -97,8 +100,14 @@ async function refreshToken(req, res) {
 
         await jwtHelper.revokeRefreshToken(decoded.id, decoded.jti);
         const tokens = await jwtHelper.issueTokenPair(user);
+        const permissions = await permissionsConfig.getPermissionsForRole(user.role);
+        const { password: _, ...safeUser } = user;
 
-        res.json({ token: tokens.accessToken, refreshToken: tokens.refreshToken });
+        res.json({
+            user: { ...safeUser, permissions },
+            token: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+        });
     } catch (err) {
         return res.status(403).json({ message: "Invalid or expired refresh token" });
     }
@@ -194,6 +203,34 @@ async function resetPassword(req, res) {
     }
 }
 
+/**
+ * Returns the authenticated user's profile and live role permissions.
+ */
+async function getMe(req, res) {
+    try {
+        const user = await prisma.user.findUnique({
+            where: { id: req.user.id },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+                role: true,
+                createdAt: true,
+                updatedAt: true,
+            },
+        });
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const permissions = await permissionsConfig.getPermissionsForRole(user.role);
+        res.json({ ...user, permissions });
+    } catch (error) {
+        res.status(500).json({ message: "Failed to fetch profile", error: error.message });
+    }
+}
+
 export default {
     register,
     login,
@@ -201,4 +238,5 @@ export default {
     logout,
     forgotPassword,
     resetPassword,
+    getMe,
 };

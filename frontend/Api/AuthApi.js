@@ -43,6 +43,12 @@ function resetPassword(payload) {
     });
 }
 
+function getMe(token) {
+    return apiRequest("/me", {
+        token,
+    });
+}
+
 export default {
     registerUser,
     loginUser,
@@ -50,4 +56,5 @@ export default {
     logoutUser,
     forgotPassword,
     resetPassword,
+    getMe,
 };

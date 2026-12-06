@@ -1,5 +1,6 @@
 import express from "express";
 import AuthController from "../Controller/AuthController.js";
+import authenticateToken from "../Middleware/authMiddleware.js";
 import createRateLimiter from "../Middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
@@ -24,5 +25,6 @@ router.post("/refresh-token", AuthController.refreshToken);
 router.post("/logout", AuthController.logout);
 router.post("/forgot-password", resetLimiter, AuthController.forgotPassword);
 router.post("/reset-password", resetLimiter, AuthController.resetPassword);
+router.get("/me", authenticateToken, AuthController.getMe);
 
 export default router;

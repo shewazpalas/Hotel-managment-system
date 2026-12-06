@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { Menu, X, User } from 'lucide-react';
 import AuthApi from '../../Api/AuthApi';
+import permissionConfig from '../../permission/permissionConfig';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -79,17 +80,17 @@ const Navbar = () => {
                   <User size={16} /> {user.name}
                 </span>
                 
-                {user.role === 'USER' && (
+                {user.role === permissionConfig.ROLES.USER && (
                   <Link to="/my-bookings" className="text-sm font-medium text-blue-600 hover:text-blue-800">
                     My Bookings
                   </Link>
                 )}
-                {(user.role === 'SUPER_ADMIN' || user.role === 'MANAGER') && (
+                {permissionConfig.isAdminUser(user) && (
                   <Link to="/admin" className="text-sm font-medium text-purple-600 hover:text-purple-800">
                     Dashboard
                   </Link>
                 )}
-                {['WAITER', 'CHEF', 'CASHIER'].includes(user.role) && (
+                {permissionConfig.isEmployeeUser(user) && (
                   <Link to="/employee" className="text-sm font-medium text-green-600 hover:text-green-800">
                     POS
                   </Link>
@@ -147,17 +148,17 @@ const Navbar = () => {
                   <div className="px-3 text-sm font-medium text-gray-500">
                     Logged in as {user.name}
                   </div>
-                  {user.role === 'USER' && (
+                  {user.role === permissionConfig.ROLES.USER && (
                     <Link to="/my-bookings" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-blue-600 hover:bg-blue-50 rounded-md">
                       My Bookings
                     </Link>
                   )}
-                  {(user.role === 'SUPER_ADMIN' || user.role === 'MANAGER') && (
+                  {permissionConfig.isAdminUser(user) && (
                     <Link to="/admin" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-purple-600 hover:bg-purple-50 rounded-md">
                       Admin Dashboard
                     </Link>
                   )}
-                  {['WAITER', 'CHEF', 'CASHIER'].includes(user.role) && (
+                  {permissionConfig.isEmployeeUser(user) && (
                     <Link to="/employee" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-green-600 hover:bg-green-50 rounded-md">
                       POS Dashboard
                     </Link>

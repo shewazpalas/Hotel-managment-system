@@ -84,7 +84,11 @@ async function payBooking(req, res) {
             return res.status(404).json({ message: "Booking not found" });
         }
 
-        if (booking.userId !== req.user.id && req.user.role !== "ADMIN") {
+        const isStaffAdmin =
+            ["SUPER_ADMIN", "MANAGER", "ADMIN"].includes(req.user.role) ||
+            req.user.permissions?.includes("MANAGE_BOOKINGS");
+
+        if (booking.userId !== req.user.id && !isStaffAdmin) {
             return res.status(403).json({ message: "You can only pay your own bill" });
         }
 

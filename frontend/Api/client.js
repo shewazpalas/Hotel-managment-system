@@ -42,6 +42,9 @@ async function refreshAccessToken() {
             if (data.refreshToken) {
                 localStorage.setItem("refreshToken", data.refreshToken);
             }
+            if (data.user) {
+                localStorage.setItem("user", JSON.stringify(data.user));
+            }
             window.dispatchEvent(new Event("auth-change"));
             return data.token;
         } catch {

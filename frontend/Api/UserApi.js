@@ -1,4 +1,5 @@
 import apiRequest from "./client.js";
+import permissionApi from "../permission/permissionApi.js";
 
 function getEmployees(token) {
     return apiRequest("/employees", { token });
@@ -17,11 +18,11 @@ function deleteEmployee(id, token) {
 }
 
 function getPermissions(token) {
-    return apiRequest("/permissions", { token });
+    return permissionApi.getPermissions(token);
 }
 
 function updatePermission(payload, token) {
-    return apiRequest("/permissions", { method: "POST", body: payload, token });
+    return permissionApi.updatePermission(payload, token);
 }
 
 function getAdminStats(token) {

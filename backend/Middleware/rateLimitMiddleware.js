@@ -3,13 +3,15 @@ import redis from "../config/redis.js";
 /**
  * Creates a Redis-backed rate limiting middleware that fails open if Redis is offline.
  */
-function createRateLimiter({
-    windowSeconds = 60,
-    maxRequests = 20,
-    keyPrefix = "rl",
-    message = "Too many requests, please try again later",
-} = {}) {
-    return async function rateLimitMiddleware(req, res, next) {
+const createRateLimiter = (options = {}) => {
+    const {
+        windowSeconds = 60,
+        maxRequests = 20,
+        keyPrefix = "rl",
+        message = "Too many requests, please try again later",
+    } = options || {};
+
+    return async (req, res, next) => {
         const identifier = req.ip || req.socket?.remoteAddress || "unknown";
         const key = `${keyPrefix}:${identifier}`;
         const count = await redis.incrWithTTL(key, windowSeconds);
@@ -27,7 +29,6 @@ function createRateLimiter({
 
         next();
     };
-}
+};
 
 export default createRateLimiter;
-

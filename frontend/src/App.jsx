@@ -13,6 +13,9 @@ import InventoryPage from '../Pages/InventoryPages';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AuthApi from '../Api/AuthApi';
+import permissionApi from '../permission/permissionApi';
+import permissionConfig from '../permission/permissionConfig';
+import PermissionRoute from '../permission/PermissionRoute';
 
 const PublicLayout = () => {
   return (
@@ -26,18 +29,6 @@ const PublicLayout = () => {
   );
 };
 
-const AdminRoute = ({ token, user, children }) => {
-  if (!token || !user) return <Navigate to="/login" />;
-  if (user.role !== 'SUPER_ADMIN' && user.role !== 'MANAGER') return <Navigate to="/" />;
-  return children;
-};
-
-const EmployeeRoute = ({ token, user, children }) => {
-  if (!token || !user) return <Navigate to="/login" />;
-  if (!['WAITER', 'CHEF', 'CASHIER'].includes(user.role)) return <Navigate to="/" />;
-  return children;
-};
-
 const App = () => {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('user');
@@ -47,6 +38,35 @@ const App = () => {
   const [token, setToken] = useState(() => {
     return localStorage.getItem('token') || null;
   });
+
+  const [isSyncingUser, setIsSyncingUser] = useState(() => {
+    try {
+      const savedToken = localStorage.getItem('token');
+      const savedUser = JSON.parse(localStorage.getItem('user') || 'null');
+      return Boolean(savedToken && savedUser && !Array.isArray(savedUser.permissions));
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!token) return;
+    let isMounted = true;
+    permissionApi
+      .syncCurrentUser(token)
+      .then((freshUser) => {
+        if (isMounted && freshUser) {
+          setUser(freshUser);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setIsSyncingUser(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [token]);
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -101,36 +121,46 @@ const App = () => {
       <Route
         path="/admin"
         element={
-          <AdminRoute token={token} user={user}>
-            <AdminDashboard token={token} onLogout={handleLogout} />
-          </AdminRoute>
+          <PermissionRoute token={token} user={user} allowedRoles={permissionConfig.ADMIN_ROLES}>
+            <AdminDashboard token={token} user={user} onLogout={handleLogout} />
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/admin/housekeeping"
         element={
-          <AdminRoute token={token} user={user}>
+          <PermissionRoute
+            token={token}
+            user={user}
+            permission="MANAGE_HOUSEKEEPING"
+            isSyncing={isSyncingUser}
+          >
             <HousekeepingPage token={token} />
-          </AdminRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/admin/inventory"
         element={
-          <AdminRoute token={token} user={user}>
+          <PermissionRoute
+            token={token}
+            user={user}
+            permission="MANAGE_INVENTORY"
+            isSyncing={isSyncingUser}
+          >
             <InventoryPage token={token} />
-          </AdminRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/employee"
         element={
-          <EmployeeRoute token={token} user={user}>
+          <PermissionRoute token={token} user={user} allowedRoles={permissionConfig.EMPLOYEE_ROLES}>
             <SalesPages.EmployeeSalesPage token={token} onLogout={handleLogout} />
-          </EmployeeRoute>
+          </PermissionRoute>
         }
       />
     </Routes>

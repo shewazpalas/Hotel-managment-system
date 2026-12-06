@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 import prisma from "../config/prisma.js";
-import redis from "../config/redis.js";
+import permissionsConfig from "../config/permissions.js";
 
 /**
  * Creates a staff employee account (requires MANAGE_EMPLOYEES permission).
@@ -139,6 +139,14 @@ async function updatePermission(req, res) {
     }
 
     const { role, permission, isGranted } = req.body;
+    const editableRoles = ["MANAGER", "WAITER", "CHEF", "CASHIER"];
+    if (!editableRoles.includes(role)) {
+        return res.status(400).json({ message: "Invalid role for permission assignment" });
+    }
+    if (!permissionsConfig.ALL_PERMISSIONS.includes(permission)) {
+        return res.status(400).json({ message: "Invalid permission name" });
+    }
+
     try {
         if (isGranted) {
             await prisma.rolePermission.upsert({
@@ -151,7 +159,7 @@ async function updatePermission(req, res) {
                 where: { role, permission },
             });
         }
-        await redis.del(`perms:${role}`);
+        await permissionsConfig.invalidateRolePermissionsCache(role);
         res.json({ message: "Permission updated successfully" });
     } catch (error) {
         res.status(500).json({ error: "Failed to update permission" });

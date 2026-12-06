@@ -5,6 +5,7 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
     "./Pages/**/*.{js,ts,jsx,tsx}",
     "./Api/**/*.{js,ts,jsx,tsx}",
+    "./permission/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {},

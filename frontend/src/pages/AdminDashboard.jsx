@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   LayoutDashboard,
   BedDouble,
@@ -27,25 +27,63 @@ import AdminCustomersPage from '../../Pages/CustomterPages';
 import SalesPages from '../../Pages/SalesPages';
 import AdminInvoicesPage from '../../Pages/InvoicePages';
 import ContactPages from '../../Pages/ContactPages';
+import PermissionsPage from '../../permission/PermissionsPage';
+import permissionConfig from '../../permission/permissionConfig';
+import permissionApi from '../../permission/permissionApi';
 
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'bookings', label: 'Bookings', icon: CalendarClock },
-  { id: 'menu-requests', label: 'Menu Requests', icon: ChefHat },
-  { id: 'rooms', label: 'Rooms Management', icon: BedDouble },
-  { id: 'employees', label: 'Staff & Roles', icon: Users },
-  { id: 'customers', label: 'Customers', icon: UserPlus },
-  { id: 'permissions', label: 'Roles & Permissions', icon: ShieldCheck },
-  { id: 'menu', label: 'Menu & Items', icon: UtensilsCrossed },
-  { id: 'sales', label: 'Sales History', icon: LineChart },
-  { id: 'invoices', label: 'Invoices', icon: StickyNote },
-  { id: 'messages', label: 'Messages', icon: Mail },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, permission: null },
+  { id: 'bookings', label: 'Bookings', icon: CalendarClock, permission: 'MANAGE_BOOKINGS' },
+  { id: 'menu-requests', label: 'Menu Requests', icon: ChefHat, permission: 'MANAGE_MENU' },
+  { id: 'rooms', label: 'Rooms Management', icon: BedDouble, permission: 'MANAGE_ROOMS' },
+  { id: 'employees', label: 'Staff & Roles', icon: Users, permission: 'MANAGE_EMPLOYEES' },
+  { id: 'customers', label: 'Customers', icon: UserPlus, permission: 'MANAGE_CUSTOMERS' },
+  { id: 'permissions', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'MANAGE_PERMISSIONS' },
+  { id: 'menu', label: 'Menu & Items', icon: UtensilsCrossed, permission: 'MANAGE_MENU' },
+  { id: 'sales', label: 'Sales History', icon: LineChart, permission: 'VIEW_SALES' },
+  { id: 'invoices', label: 'Invoices', icon: StickyNote, permission: 'MANAGE_INVOICES' },
+  { id: 'messages', label: 'Messages', icon: Mail, permission: 'MANAGE_MESSAGES' },
 ];
 
-const AdminDashboard = ({ token, onLogout }) => {
+const AdminDashboard = ({ token, user, onLogout }) => {
   const [activeTab, setActiveTab] = useState('overview');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState(null);
+  const [syncedUser, setSyncedUser] = useState(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let isMounted = true;
+    permissionApi
+      .syncCurrentUser(token)
+      .then((freshUser) => {
+        if (isMounted && freshUser) {
+          setSyncedUser(freshUser);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [token]);
+
+  const currentUser = user || syncedUser || (() => {
+    try {
+      const saved = localStorage.getItem('user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const hasPermission = useCallback(
+    (permission) => permissionConfig.hasPermission(currentUser, permission),
+    [currentUser]
+  );
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => hasPermission(item.permission));
+  const activeNavItem = NAV_ITEMS.find((item) => item.id === activeTab);
+  const canViewActiveTab = hasPermission(activeNavItem?.permission);
 
   const showMessage = useCallback((msg, isError = false) => {
     setMessage({ text: msg, isError });
@@ -75,7 +113,7 @@ const AdminDashboard = ({ token, onLogout }) => {
         </div>
 
         <nav className="flex-1 py-6 px-3 space-y-2 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
@@ -96,21 +134,27 @@ const AdminDashboard = ({ token, onLogout }) => {
           })}
         </nav>
 
-        <div className="px-4 py-2 border-t border-slate-800">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Modules</p>
-          <a
-            href="/admin/housekeeping"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-all"
-          >
-            <span className="font-medium text-sm">Housekeeping</span>
-          </a>
-          <a
-            href="/admin/inventory"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-all"
-          >
-            <span className="font-medium text-sm">Inventory</span>
-          </a>
-        </div>
+        {(hasPermission('MANAGE_HOUSEKEEPING') || hasPermission('MANAGE_INVENTORY')) && (
+          <div className="px-4 py-2 border-t border-slate-800">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Modules</p>
+            {hasPermission('MANAGE_HOUSEKEEPING') && (
+              <a
+                href="/admin/housekeeping"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-all"
+              >
+                <span className="font-medium text-sm">Housekeeping</span>
+              </a>
+            )}
+            {hasPermission('MANAGE_INVENTORY') && (
+              <a
+                href="/admin/inventory"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-all"
+              >
+                <span className="font-medium text-sm">Inventory</span>
+              </a>
+            )}
+          </div>
+        )}
 
         <div className="p-4 border-t border-slate-800">
           <button
@@ -146,7 +190,7 @@ const AdminDashboard = ({ token, onLogout }) => {
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white"></span>
             </button>
             <div className="h-8 w-8 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 font-bold shadow-sm">
-              A
+              {currentUser?.name?.[0]?.toUpperCase() || 'A'}
             </div>
           </div>
         </header>
@@ -170,17 +214,29 @@ const AdminDashboard = ({ token, onLogout }) => {
           )}
 
           <div className="max-w-7xl mx-auto space-y-6">
-            {activeTab === 'overview' && <UserPages.AdminOverviewPage token={token} />}
-            {activeTab === 'bookings' && <BookingPages.AdminBookingsPage token={token} onNotify={showMessage} />}
-            {activeTab === 'menu-requests' && <MenuReqestPages.AdminMenuRequestsPage token={token} onNotify={showMessage} />}
-            {activeTab === 'rooms' && <AdminRoomsPage token={token} onNotify={showMessage} />}
-            {activeTab === 'employees' && <UserPages.AdminEmployeesPage token={token} onNotify={showMessage} />}
-            {activeTab === 'customers' && <AdminCustomersPage token={token} onNotify={showMessage} />}
-            {activeTab === 'permissions' && <UserPages.AdminPermissionsPage token={token} onNotify={showMessage} />}
-            {activeTab === 'menu' && <MenuReqestPages.AdminMenuPage token={token} onNotify={showMessage} />}
-            {activeTab === 'sales' && <SalesPages.AdminSalesPage token={token} />}
-            {activeTab === 'invoices' && <AdminInvoicesPage token={token} onNotify={showMessage} />}
-            {activeTab === 'messages' && <ContactPages.AdminContactMessagesPage token={token} onNotify={showMessage} />}
+            {!canViewActiveTab ? (
+              <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm">
+                <AlertCircle className="mx-auto text-rose-500 mb-3" size={32} />
+                <h3 className="text-lg font-semibold text-slate-800">Access Denied</h3>
+                <p className="text-sm text-slate-500 mt-1">
+                  You do not have permission ({activeNavItem?.permission}) to view this section.
+                </p>
+              </div>
+            ) : (
+              <>
+                {activeTab === 'overview' && <UserPages.AdminOverviewPage token={token} />}
+                {activeTab === 'bookings' && <BookingPages.AdminBookingsPage token={token} onNotify={showMessage} />}
+                {activeTab === 'menu-requests' && <MenuReqestPages.AdminMenuRequestsPage token={token} onNotify={showMessage} />}
+                {activeTab === 'rooms' && <AdminRoomsPage token={token} onNotify={showMessage} />}
+                {activeTab === 'employees' && <UserPages.AdminEmployeesPage token={token} onNotify={showMessage} />}
+                {activeTab === 'customers' && <AdminCustomersPage token={token} onNotify={showMessage} />}
+                {activeTab === 'permissions' && <PermissionsPage token={token} onNotify={showMessage} />}
+                {activeTab === 'menu' && <MenuReqestPages.AdminMenuPage token={token} onNotify={showMessage} />}
+                {activeTab === 'sales' && <SalesPages.AdminSalesPage token={token} />}
+                {activeTab === 'invoices' && <AdminInvoicesPage token={token} onNotify={showMessage} />}
+                {activeTab === 'messages' && <ContactPages.AdminContactMessagesPage token={token} onNotify={showMessage} />}
+              </>
+            )}
           </div>
         </div>
       </main>

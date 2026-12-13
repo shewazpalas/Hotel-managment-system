@@ -6,26 +6,18 @@ const ACCESS_EXPIRES_IN = process.env.JWT_ACCESS_EXPIRES_IN || "15m";
 const REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || "7d";
 const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-function getAccessSecret() {
-    return process.env.JWT_SECRET;
-}
+const getAccessSecret = () => process.env.JWT_SECRET;
 
-function getRefreshSecret() {
-    return process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
-}
+const getRefreshSecret = () => process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
 
-function refreshKey(userId, jti) {
-    return `refresh:${userId}:${jti}`;
-}
+const refreshKey = (userId, jti) => `refresh:${userId}:${jti}`;
 
-function blacklistKey(jti) {
-    return `blacklist:${jti}`;
-}
+const blacklistKey = (jti) => `blacklist:${jti}`;
 
 /**
  * Signs a short-lived JWT access token with a unique jti claim.
  */
-function signAccessToken(user) {
+const signAccessToken = (user) => {
     return jwt.sign(
         {
             id: user.id,
@@ -42,7 +34,7 @@ function signAccessToken(user) {
 /**
  * Signs a refresh JWT token with a unique jti claim.
  */
-function signRefreshToken(user) {
+const signRefreshToken = (user) => {
     return jwt.sign(
         {
             id: user.id,
@@ -57,7 +49,7 @@ function signRefreshToken(user) {
 /**
  * Issues an access + refresh token pair and records the refresh token jti in Redis.
  */
-async function issueTokenPair(user) {
+const issueTokenPair = async (user) => {
     const accessToken = signAccessToken(user);
     const refreshToken = signRefreshToken(user);
     const decodedRefresh = jwt.decode(refreshToken);
@@ -72,7 +64,7 @@ async function issueTokenPair(user) {
 /**
  * Verifies an access token and rejects refresh or password-reset tokens.
  */
-function verifyAccessToken(token) {
+const verifyAccessToken = (token) => {
     const decoded = jwt.verify(token, getAccessSecret());
     if (decoded.type === "refresh" || decoded.intent === "password-reset") {
         throw new Error("Invalid access token type");
@@ -83,18 +75,24 @@ function verifyAccessToken(token) {
 /**
  * Verifies a refresh token signature and ensures its type is refresh.
  */
-function verifyRefreshToken(token) {
-    const decoded = jwt.verify(token, getRefreshSecret());
-    if (decoded.type !== "refresh" || !decoded.jti) {
-        throw new Error("Invalid refresh token");
+const verifyRefreshToken = (token) => {
+    try {
+        const decoded = jwt.verify(token, getRefreshSecret());
+        if (decoded.type !== "refresh" || !decoded.jti) {
+            throw new Error("Invalid refresh token");
+        }
+        return decoded;
+    } catch {
+        const err = new Error("Invalid or expired refresh token");
+        err.statusCode = 403;
+        throw err;
     }
-    return decoded;
-}
+};
 
 /**
  * Checks whether a refresh token jti is active in Redis (returns true when Redis is offline).
  */
-async function isRefreshTokenActive(userId, jti) {
+const isRefreshTokenActive = async (userId, jti) => {
     if (!redis.isReady()) return true;
     const exists = await redis.get(refreshKey(userId, jti));
     return Boolean(exists);
@@ -103,7 +101,7 @@ async function isRefreshTokenActive(userId, jti) {
 /**
  * Revokes a stored refresh token from Redis.
  */
-async function revokeRefreshToken(userId, jti) {
+const revokeRefreshToken = async (userId, jti) => {
     if (!userId || !jti) return;
     await redis.del(refreshKey(userId, jti));
 }
@@ -111,7 +109,7 @@ async function revokeRefreshToken(userId, jti) {
 /**
  * Blacklists a decoded access token in Redis until its expiration time.
  */
-async function blacklistToken(decoded) {
+const blacklistToken = async (decoded) => {
     if (!decoded?.jti || !decoded?.exp) return;
     const remainingSeconds = decoded.exp - Math.floor(Date.now() / 1000);
     if (remainingSeconds > 0) {
@@ -122,7 +120,7 @@ async function blacklistToken(decoded) {
 /**
  * Checks whether an access token jti has been blacklisted in Redis.
  */
-async function isTokenBlacklisted(jti) {
+const isTokenBlacklisted = async (jti) => {
     if (!jti || !redis.isReady()) return false;
     const blacklisted = await redis.get(blacklistKey(jti));
     return Boolean(blacklisted);
@@ -131,7 +129,7 @@ async function isTokenBlacklisted(jti) {
 /**
  * Signs a 15-minute password-reset token.
  */
-function signResetToken(userId) {
+const signResetToken = (userId) => {
     return jwt.sign(
         { id: userId, intent: "password-reset", jti: crypto.randomUUID() },
         getAccessSecret(),
@@ -142,13 +140,19 @@ function signResetToken(userId) {
 /**
  * Verifies a password-reset token and ensures its intent is password-reset.
  */
-function verifyResetToken(token) {
-    const decoded = jwt.verify(token, getAccessSecret());
-    if (decoded.intent !== "password-reset") {
-        throw new Error("Invalid token intent");
+const verifyResetToken = (token) => {
+    try {
+        const decoded = jwt.verify(token, getAccessSecret());
+        if (decoded.intent !== "password-reset") {
+            throw new Error("Invalid token intent");
+        }
+        return decoded;
+    } catch {
+        const err = new Error("Invalid or expired reset token");
+        err.statusCode = 400;
+        throw err;
     }
-    return decoded;
-}
+};
 
 export default {
     signAccessToken,

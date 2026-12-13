@@ -1,7 +1,7 @@
 /**
  * Middleware factory enforcing that the authenticated user's role is in allowedRoles.
  */
-function requireRole(...allowedRoles) {
+const requireRole = (...allowedRoles) => {
     return (req, res, next) => {
         if (!req.user) {
             return res.status(401).json({ message: "Authentication required" });
@@ -18,7 +18,7 @@ function requireRole(...allowedRoles) {
 /**
  * Middleware factory enforcing that the user has at least one required permission (SUPER_ADMIN always allowed).
  */
-function requirePermission(...requiredPermissions) {
+const requirePermission = (...requiredPermissions) => {
     return (req, res, next) => {
         if (!req.user) {
             return res.status(401).json({ message: "Authentication required" });

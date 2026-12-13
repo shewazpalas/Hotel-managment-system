@@ -4,7 +4,7 @@ import permissionsConfig from "../config/permissions.js";
 /**
  * Idempotently seeds default RolePermission records if the RolePermission table is empty.
  */
-async function seedDefaultPermissions({ onlyIfEmpty = true } = {}) {
+const seedDefaultPermissions = async ({ onlyIfEmpty = true } = {}) => {
     if (onlyIfEmpty) {
         const count = await prisma.rolePermission.count();
         if (count > 0) {

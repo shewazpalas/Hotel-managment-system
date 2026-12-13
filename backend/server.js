@@ -17,6 +17,8 @@ import housekeepingRoutes from "./Route/HouseKeepinRoute.js";
 import inventoryRoutes from "./Route/InventoryRoute.js";
 import invoiceRoutes from "./Route/InvoiceRoute.js";
 import contactRoutes from "./Route/ContactRoute.js";
+import notFound from "./Middleware/notFound.js";
+import errorHandler from "./Middleware/errorMiddleware.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -39,6 +41,9 @@ app.use("/", housekeepingRoutes);
 app.use("/", inventoryRoutes);
 app.use("/", invoiceRoutes);
 app.use("/", contactRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 await redis.connect();
 

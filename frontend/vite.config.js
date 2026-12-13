@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-const backendTarget = process.env.VITE_BACKEND_URL || 'https://localhost:3001'
+const backendTarget = process.env.VITE_BACKEND_URL || 'https://localhost:3001';
 
 const apiProxy = {
   '/api': {
@@ -10,7 +10,7 @@ const apiProxy = {
     secure: false,
     rewrite: (path) => path.replace(/^\/api/, ''),
   },
-}
+};
 
 export default defineConfig({
   plugins: [react()],
@@ -30,4 +30,4 @@ export default defineConfig({
     strictPort: true,
     proxy: apiProxy,
   },
-})
+});

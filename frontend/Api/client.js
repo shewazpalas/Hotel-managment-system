@@ -2,14 +2,14 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 let activeRefreshPromise = null;
 
-function clearSession() {
+const clearSession = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("refreshToken");
     window.dispatchEvent(new Event("auth-change"));
-}
+};
 
-async function refreshAccessToken() {
+const refreshAccessToken = async () => {
     if (activeRefreshPromise) {
         return activeRefreshPromise;
     }
@@ -56,58 +56,22 @@ async function refreshAccessToken() {
     })();
 
     return activeRefreshPromise;
-}
+};
 
 /**
- * Performs a JSON HTTP request, automatically refreshing expired access tokens once when possible.
+ * Wraps an async frontend API function with centralized error logging and propagation.
  */
-async function apiRequest(path, { method = "GET", body, token, _retried = false } = {}) {
-    const headers = {};
-    const options = { method, headers };
-
-    if (body !== undefined) {
-        headers["Content-Type"] = "application/json";
-        options.body = JSON.stringify(body);
-    }
-    if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const res = await fetch(`${API_BASE_URL}${path}`, options);
-
-    const isAuthEndpoint =
-        path === "/login" ||
-        path === "/register" ||
-        path === "/refresh-token" ||
-        path === "/logout";
-
-    if ((res.status === 401 || res.status === 403) && token && !_retried && !isAuthEndpoint) {
-        const refreshedToken = await refreshAccessToken();
-        if (refreshedToken) {
-            return apiRequest(path, { method, body, token: refreshedToken, _retried: true });
-        }
-    }
-
-    if (res.status === 204) {
-        return null;
-    }
-
-    let data = null;
+const asyncHandler = (fn) => async (...args) => {
     try {
-        data = await res.json();
-    } catch {
-        data = null;
+        return await fn(...args);
+    } catch (error) {
+        console.error("API error:", error);
+        throw error;
     }
+};
 
-    if (!res.ok) {
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-}
-
-export default apiRequest;
+export default {
+    API_BASE_URL,
+    refreshAccessToken,
+    asyncHandler,
+};

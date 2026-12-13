@@ -1,20 +1,98 @@
-import apiRequest from "./client.js";
+import client from "./client.js";
 
-function sendContactMessage(payload) {
-    return apiRequest("/contact", { method: "POST", body: payload });
-}
+const { API_BASE_URL, refreshAccessToken, asyncHandler } = client;
 
-function getContactMessages(token) {
-    return apiRequest("/admin/contact-messages", { token });
-}
+const sendContactMessage = asyncHandler(async (payload) => {
+    const res = await fetch(`${API_BASE_URL}/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
 
-function markContactMessageRead(id, token) {
-    return apiRequest(`/admin/contact-messages/${id}/read`, { method: "PUT", token });
-}
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
 
-function deleteContactMessage(id, token) {
-    return apiRequest(`/admin/contact-messages/${id}`, { method: "DELETE", token });
-}
+    return data;
+});
+
+const getContactMessages = asyncHandler(async (token) => {
+    const res = await fetch(`${API_BASE_URL}/admin/contact-messages`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        if ((res.status === 401 || res.status === 403) && token) {
+            await refreshAccessToken();
+        }
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const markContactMessageRead = asyncHandler(async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/admin/contact-messages/${id}/read`, {
+        method: "PUT",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        if ((res.status === 401 || res.status === 403) && token) {
+            await refreshAccessToken();
+        }
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const deleteContactMessage = asyncHandler(async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/admin/contact-messages/${id}`, {
+        method: "DELETE",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
+
+    if (res.status === 204) {
+        return null;
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        if ((res.status === 401 || res.status === 403) && token) {
+            await refreshAccessToken();
+        }
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
 
 export default {
     sendContactMessage,

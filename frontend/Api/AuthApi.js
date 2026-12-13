@@ -1,53 +1,148 @@
-import apiRequest from "./client.js";
+import client from "./client.js";
 
-function registerUser(payload) {
-    return apiRequest("/register", {
+const { API_BASE_URL, refreshAccessToken, asyncHandler } = client;
+
+const registerUser = asyncHandler(async (payload) => {
+    const res = await fetch(`${API_BASE_URL}/register`, {
         method: "POST",
-        body: payload,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
     });
-}
 
-function loginUser(payload) {
-    return apiRequest("/login", {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const loginUser = asyncHandler(async (payload) => {
+    const res = await fetch(`${API_BASE_URL}/login`, {
         method: "POST",
-        body: payload,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
     });
-}
 
-function refreshToken(token) {
-    return apiRequest("/refresh-token", {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const refreshToken = asyncHandler(async (token) => {
+    const res = await fetch(`${API_BASE_URL}/refresh-token`, {
         method: "POST",
-        body: { refreshToken: token },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: token }),
     });
-}
 
-function logoutUser(accessToken, refreshTokenValue) {
-    return apiRequest("/logout", {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const logoutUser = asyncHandler(async (accessToken, refreshTokenValue) => {
+    const res = await fetch(`${API_BASE_URL}/logout`, {
         method: "POST",
-        token: accessToken,
-        body: refreshTokenValue ? { refreshToken: refreshTokenValue } : {},
+        headers: accessToken
+            ? {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${accessToken}`,
+              }
+            : { "Content-Type": "application/json" },
+        body: JSON.stringify(refreshTokenValue ? { refreshToken: refreshTokenValue } : {}),
     });
-}
 
-function forgotPassword(email) {
-    return apiRequest("/forgot-password", {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const forgotPassword = asyncHandler(async (email) => {
+    const res = await fetch(`${API_BASE_URL}/forgot-password`, {
         method: "POST",
-        body: { email },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
     });
-}
 
-function resetPassword(payload) {
-    return apiRequest("/reset-password", {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const resetPassword = asyncHandler(async (payload) => {
+    const res = await fetch(`${API_BASE_URL}/reset-password`, {
         method: "POST",
-        body: payload,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
     });
-}
 
-function getMe(token) {
-    return apiRequest("/me", {
-        token,
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
+
+const getMe = asyncHandler(async (token) => {
+    const res = await fetch(`${API_BASE_URL}/me`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
     });
-}
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        if ((res.status === 401 || res.status === 403) && token) {
+            await refreshAccessToken();
+        }
+        const detail =
+            data?.message && data?.error && data.message !== data.error
+                ? `${data.message}: ${data.error}`
+                : data?.message || data?.error || `Request failed with status ${res.status}`;
+        throw new Error(detail);
+    }
+
+    return data;
+});
 
 export default {
     registerUser,

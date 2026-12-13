@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import UserApi from '../Api/UserApi';
-import PermissionsPage from '../permission/PermissionsPage';
 
 const AdminOverviewPage = ({ token }) => {
   const [dashboardStats, setDashboardStats] = useState({
@@ -361,7 +360,6 @@ const AdminEmployeesPage = ({ token, onNotify }) => {
 
 AdminEmployeesPage.AdminOverviewPage = AdminOverviewPage;
 AdminEmployeesPage.AdminEmployeesPage = AdminEmployeesPage;
-AdminEmployeesPage.AdminPermissionsPage = PermissionsPage;
 
 export default AdminEmployeesPage;
 

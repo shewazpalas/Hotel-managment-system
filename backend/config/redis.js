@@ -34,7 +34,7 @@ client.on("ready", () => {
 /**
  * Connects the shared Redis client once, failing gracefully if Redis is unavailable.
  */
-async function connect() {
+const connect = async () => {
     if (client.isReady) return true;
     if (!connectPromise) {
         connectPromise = client
@@ -52,14 +52,12 @@ async function connect() {
 /**
  * Returns whether the Redis client is currently ready for commands.
  */
-function isReady() {
-    return client.isReady;
-}
+const isReady = () => client.isReady;
 
 /**
  * Reads a key from Redis and parses JSON when applicable, returning null on miss or failure.
  */
-async function get(key) {
+const get = async (key) => {
     if (!client.isReady) return null;
     try {
         const raw = await client.get(key);
@@ -77,7 +75,7 @@ async function get(key) {
 /**
  * Stores a value in Redis with an optional TTL in seconds.
  */
-async function set(key, value, ttlSeconds) {
+const set = async (key, value, ttlSeconds) => {
     if (!client.isReady) return false;
     try {
         const serialized = typeof value === "string" ? value : JSON.stringify(value);
@@ -95,7 +93,7 @@ async function set(key, value, ttlSeconds) {
 /**
  * Deletes one or more keys from Redis.
  */
-async function del(...keys) {
+const del = async (...keys) => {
     if (!client.isReady || keys.length === 0) return false;
     try {
         await client.del(keys);
@@ -108,7 +106,7 @@ async function del(...keys) {
 /**
  * Increments a counter key and applies an expiry window on first increment.
  */
-async function incrWithTTL(key, windowSeconds) {
+const incrWithTTL = async (key, windowSeconds) => {
     if (!client.isReady) return null;
     try {
         const count = await client.incr(key);

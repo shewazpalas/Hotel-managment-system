@@ -3,6 +3,7 @@ import { Routes, Route, Outlet, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import AboutUs from './pages/AboutUs';
 import AdminDashboard from './pages/AdminDashboard';
+import NotFound from './pages/NotFound';
 import LoginPage from '../Pages/AuthPages';
 import BookingPages from '../Pages/BookingPages';
 import MenuReqestPages from '../Pages/MenuReqestPages';
@@ -113,6 +114,7 @@ const App = () => {
         <Route path="/about" element={<AboutUs />} />
         <Route path="/contact" element={<ContactPages.ContactUsPage />} />
         <Route path="/my-bookings" element={token ? <BookingPages.MyBookingsPage token={token} /> : <Navigate to="/login" />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
 
       {/* Auth and Dashboards */}

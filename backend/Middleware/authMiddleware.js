@@ -4,7 +4,7 @@ import permissionsConfig from "../config/permissions.js";
 /**
  * Verifies the Bearer JWT access token, checks Redis revocation, and loads role permissions.
  */
-async function authenticateToken(req, res, next) {
+const authenticateToken = async (req, res, next) => {
     const authHeader = req.headers["authorization"];
     const token = authHeader && authHeader.split(" ")[1];
     if (!token) return res.status(401).json({ message: "Access token required" });

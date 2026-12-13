@@ -28,34 +28,28 @@ const ALL_PERMISSIONS = [
 /**
  * Checks whether the user holds one of the specified roles.
  */
-function hasRole(user, allowedRoles = []) {
-  return Boolean(user?.role && allowedRoles.includes(user.role));
-}
+const hasRole = (user, allowedRoles = []) =>
+  Boolean(user?.role && allowedRoles.includes(user.role));
 
-function isAdminUser(user) {
-  return hasRole(user, ADMIN_ROLES);
-}
+const isAdminUser = (user) => hasRole(user, ADMIN_ROLES);
 
-function isEmployeeUser(user) {
-  return hasRole(user, EMPLOYEE_ROLES);
-}
+const isEmployeeUser = (user) => hasRole(user, EMPLOYEE_ROLES);
 
 /**
  * Checks whether the user is allowed to perform a given permission.
  * SUPER_ADMIN implicitly holds all permissions; a falsy permission requires no check.
  */
-function hasPermission(user, permission) {
+const hasPermission = (user, permission) => {
   if (!permission) return true;
   if (!user) return false;
   if (user.role === ROLES.SUPER_ADMIN) return true;
   return Array.isArray(user.permissions) && user.permissions.includes(permission);
-}
+};
 
-function formatPermissionLabel(permission) {
-  return String(permission || '')
+const formatPermissionLabel = (permission) =>
+  String(permission || '')
     .replace('MANAGE_', '')
     .replace(/_/g, ' ');
-}
 
 export default {
   ROLES,
@@ -69,4 +63,3 @@ export default {
   hasPermission,
   formatPermissionLabel,
 };
-

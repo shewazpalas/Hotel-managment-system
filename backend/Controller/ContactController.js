@@ -1,63 +1,47 @@
 import prisma from "../config/prisma.js";
+import asyncHandler from "../Middleware/asyncHandler.js";
 
 /**
  * Submits a public contact inquiry message.
  */
-async function createContactMessage(req, res) {
+const createContactMessage = asyncHandler(async (req, res) => {
     const { name, email, subject, message } = req.body;
-    try {
-        const contactMessage = await prisma.contactMessage.create({
-            data: { name, email, subject, message },
-        });
-        res.status(201).json(contactMessage);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to send message" });
-    }
-}
+    const contactMessage = await prisma.contactMessage.create({
+        data: { name, email, subject, message },
+    });
+    res.status(201).json(contactMessage);
+});
 
 /**
  * Fetches all contact messages ordered from newest to oldest.
  */
-async function getContactMessages(req, res) {
-    try {
-        const messages = await prisma.contactMessage.findMany({
-            orderBy: { createdAt: "desc" },
-        });
-        res.json(messages);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to fetch messages" });
-    }
-}
+const getContactMessages = asyncHandler(async (req, res) => {
+    const messages = await prisma.contactMessage.findMany({
+        orderBy: { createdAt: "desc" },
+    });
+    res.json(messages);
+});
 
 /**
  * Marks a contact message as read.
  */
-async function markContactMessageRead(req, res) {
+const markContactMessageRead = asyncHandler(async (req, res) => {
     const id = parseInt(req.params.id);
-    try {
-        const msg = await prisma.contactMessage.update({
-            where: { id },
-            data: { isRead: true },
-        });
-        res.json(msg);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to update message" });
-    }
-}
+    const msg = await prisma.contactMessage.update({
+        where: { id },
+        data: { isRead: true },
+    });
+    res.json(msg);
+});
 
 /**
  * Deletes a contact message by ID.
  */
-async function deleteContactMessage(req, res) {
+const deleteContactMessage = asyncHandler(async (req, res) => {
     const id = parseInt(req.params.id);
-    try {
-        await prisma.contactMessage.delete({ where: { id } });
-        res.json({ message: "Message deleted successfully" });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to delete message" });
-    }
-}
-
+    await prisma.contactMessage.delete({ where: { id } });
+    res.json({ message: "Message deleted successfully" });
+});
 
 export default {
     createContactMessage,

@@ -41,7 +41,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
 /**
  * Fetches permissions for a role using Redis cache with PostgreSQL fallback.
  */
-async function getPermissionsForRole(role) {
+const getPermissionsForRole = async (role) => {
     if (!role || role === "USER") {
         return [];
     }
@@ -68,7 +68,7 @@ async function getPermissionsForRole(role) {
 /**
  * Invalidates the cached permissions entry for a role in Redis.
  */
-async function invalidateRolePermissionsCache(role) {
+const invalidateRolePermissionsCache = async (role) => {
     if (!role) return;
     await redis.del(`perms:${role}`);
 }

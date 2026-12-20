@@ -14,7 +14,7 @@ const createRateLimiter = (options = {}) => {
     return async (req, res, next) => {
         const identifier = req.ip || req.socket?.remoteAddress || "unknown";
         const key = `${keyPrefix}:${identifier}`;
-        const count = await redis.incrWithTTL(key, windowSeconds);
+        const count = await redis.incrementRateLimit(key, windowSeconds);
 
         if (count === null) {
             return next();

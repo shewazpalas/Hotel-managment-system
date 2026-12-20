@@ -1,200 +1,115 @@
 import client from "./client.js";
 
-const { API_BASE_URL, refreshAccessToken, asyncHandler } = client;
+const { API_BASE_URL, fetchWithRefresh, asyncHandler } = client;
 
-const getMenu = asyncHandler(async () => {
-    const res = await fetch(`${API_BASE_URL}/menu`, {
-        method: "GET",
-    });
+const getMenu = asyncHandler(async () =>
+    fetchWithRefresh(() =>
+        fetch(`${API_BASE_URL}/menu`, {
+            method: "GET",
+            credentials: "include",
+        })
+    )
+);
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
+const createMenuItem = asyncHandler(async (payload, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/menu`, {
+                method: "POST",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        { token }
+    )
+);
 
-    return data;
-});
+const updateMenuItem = asyncHandler(async (id, payload, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/menu/${id}`, {
+                method: "PUT",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        { token }
+    )
+);
 
-const createMenuItem = asyncHandler(async (payload, token) => {
-    const res = await fetch(`${API_BASE_URL}/menu`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-    });
+const deleteMenuItem = asyncHandler(async (id, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/menu/${id}`, {
+                method: "DELETE",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token, allowNoContent: true }
+    )
+);
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
+const createMenuRequest = asyncHandler(async (payload, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/menu-requests`, {
+                method: "POST",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        { token }
+    )
+);
 
-    return data;
-});
+const getAdminMenuRequests = asyncHandler(async (token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/admin/menu-requests`, {
+                method: "GET",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token }
+    )
+);
 
-const updateMenuItem = asyncHandler(async (id, payload, token) => {
-    const res = await fetch(`${API_BASE_URL}/menu/${id}`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-    });
+const updateMenuRequestStatus = asyncHandler(async (id, status, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/admin/menu-requests/${id}/status`, {
+                method: "PATCH",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify({ status }),
+            }),
+        { token }
+    )
+);
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const deleteMenuItem = asyncHandler(async (id, token) => {
-    const res = await fetch(`${API_BASE_URL}/menu/${id}`, {
-        method: "DELETE",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    if (res.status === 204) {
-        return null;
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const createMenuRequest = asyncHandler(async (payload, token) => {
-    const res = await fetch(`${API_BASE_URL}/menu-requests`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const getAdminMenuRequests = asyncHandler(async (token) => {
-    const res = await fetch(`${API_BASE_URL}/admin/menu-requests`, {
-        method: "GET",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const updateMenuRequestStatus = asyncHandler(async (id, status, token) => {
-    const res = await fetch(`${API_BASE_URL}/admin/menu-requests/${id}/status`, {
-        method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status }),
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const deleteMenuRequest = asyncHandler(async (id, token) => {
-    const res = await fetch(`${API_BASE_URL}/admin/menu-requests/${id}`, {
-        method: "DELETE",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    if (res.status === 204) {
-        return null;
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
+const deleteMenuRequest = asyncHandler(async (id, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/admin/menu-requests/${id}`, {
+                method: "DELETE",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token, allowNoContent: true }
+    )
+);
 
 export default {
     getMenu,

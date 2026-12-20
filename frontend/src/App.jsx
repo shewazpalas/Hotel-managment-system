@@ -30,31 +30,30 @@ const PublicLayout = () => {
   );
 };
 
-const App = () => {
-  const [user, setUser] = useState(() => {
+const readStoredUser = () => {
+  try {
     const saved = localStorage.getItem('user');
     return saved ? JSON.parse(saved) : null;
-  });
+  } catch {
+    return null;
+  }
+};
 
-  const [token, setToken] = useState(() => {
-    return localStorage.getItem('token') || null;
-  });
+const App = () => {
+  const [user, setUser] = useState(readStoredUser);
+
+  const token = Boolean(user);
 
   const [isSyncingUser, setIsSyncingUser] = useState(() => {
-    try {
-      const savedToken = localStorage.getItem('token');
-      const savedUser = JSON.parse(localStorage.getItem('user') || 'null');
-      return Boolean(savedToken && savedUser && !Array.isArray(savedUser.permissions));
-    } catch {
-      return false;
-    }
+    const savedUser = readStoredUser();
+    return Boolean(savedUser && !Array.isArray(savedUser.permissions));
   });
 
   useEffect(() => {
     if (!token) return;
     let isMounted = true;
     permissionApi
-      .syncCurrentUser(token)
+      .syncCurrentUser(true)
       .then((freshUser) => {
         if (isMounted && freshUser) {
           setUser(freshUser);
@@ -71,9 +70,7 @@ const App = () => {
 
   useEffect(() => {
     const handleStorageChange = () => {
-      const saved = localStorage.getItem('user');
-      setUser(saved ? JSON.parse(saved) : null);
-      setToken(localStorage.getItem('token') || null);
+      setUser(readStoredUser());
     };
 
     window.addEventListener('storage', handleStorageChange);
@@ -86,17 +83,14 @@ const App = () => {
   }, []);
 
   const handleLogout = async () => {
-    const currentToken = token || localStorage.getItem('token');
-    const currentRefreshToken = localStorage.getItem('refreshToken');
     try {
-      if (currentToken || currentRefreshToken) {
-        await AuthApi.logoutUser(currentToken, currentRefreshToken);
+      if (user) {
+        await AuthApi.logoutUser();
       }
     } catch {
       // Clear local session even if server logout request fails
     } finally {
       setUser(null);
-      setToken(null);
       localStorage.removeItem('user');
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
@@ -118,7 +112,9 @@ const App = () => {
       </Route>
 
       {/* Auth and Dashboards */}
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage key="login" initialView="login" />} />
+      <Route path="/forgot-password" element={<LoginPage key="forgot" initialView="forgot" />} />
+      <Route path="/reset-password" element={<LoginPage key="reset" initialView="reset" />} />
 
       <Route
         path="/admin"

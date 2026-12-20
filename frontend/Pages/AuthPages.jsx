@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthApi from '../Api/AuthApi';
 
-const LoginPage = () => {
-  const [view, setView] = useState('login'); // 'login', 'register', 'forgot', 'reset'
+const LoginPage = ({ initialView = 'login' }) => {
+  const [view, setView] = useState(initialView); // 'login', 'register', 'forgot', 'reset'
   const navigate = useNavigate();
 
   // Common fields
@@ -13,21 +13,26 @@ const LoginPage = () => {
   // Register fields
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
 
-  // Reset fields
-  const [resetToken, setResetToken] = useState('');
+  // Reset OTP fields
+  const [otp, setOtp] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLoginSuccess = (userData, userToken, userRefreshToken) => {
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const handleLoginSuccess = (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
-    localStorage.setItem('token', userToken);
-    if (userRefreshToken) {
-      localStorage.setItem('refreshToken', userRefreshToken);
-    }
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     window.dispatchEvent(new Event('auth-change'));
 
     if (userData.role === 'SUPER_ADMIN' || userData.role === 'MANAGER') {
@@ -48,26 +53,64 @@ const LoginPage = () => {
     try {
       if (view === 'login') {
         const data = await AuthApi.loginUser({ email, password });
-        handleLoginSuccess(data.user, data.token, data.refreshToken);
+        handleLoginSuccess(data.user);
       } else if (view === 'register') {
         const data = await AuthApi.registerUser({
           name,
           email,
           phone,
           password,
-          role: isAdmin ? 'SUPER_ADMIN' : 'USER',
         });
-        handleLoginSuccess(data.user, data.token, data.refreshToken);
+        handleLoginSuccess(data.user);
       } else if (view === 'forgot') {
-        const data = await AuthApi.forgotPassword(email);
-        setView('reset');
-        setSuccess(`MOCK EMAIL: Your reset token is: ${data.resetToken}`);
-      } else if (view === 'reset') {
-        await AuthApi.resetPassword({ token: resetToken, newPassword: password });
-        setView('login');
-        setSuccess('Password reset successfully! Please log in with your new password.');
+        const data = await AuthApi.forgotPassword(email.trim());
+        setOtp('');
         setPassword('');
+        setConfirmPassword('');
+        setResendCooldown(30);
+        setView('reset');
+        setSuccess(data.message || 'Verification code sent to your email.');
+      } else if (view === 'reset') {
+        if (!/^\d{6}$/.test(otp)) {
+          setError('Please enter the 6-digit verification code.');
+          return;
+        }
+        if (password.length < 6) {
+          setError('New password must be at least 6 characters.');
+          return;
+        }
+        if (password !== confirmPassword) {
+          setError('Passwords do not match.');
+          return;
+        }
+        await AuthApi.resetPassword({
+          email: email.trim(),
+          otp,
+          newPassword: password,
+        });
+        setOtp('');
+        setPassword('');
+        setConfirmPassword('');
+        setResendCooldown(0);
+        setView('login');
+        setSuccess('Password reset successfully! Please sign in with your new password.');
       }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!email.trim() || resendCooldown > 0 || loading) return;
+    setError('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      const data = await AuthApi.forgotPassword(email.trim());
+      setResendCooldown(30);
+      setSuccess(data.message || 'A new 6-digit verification code has been sent.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -82,9 +125,9 @@ const LoginPage = () => {
       case 'register':
         return 'Create a new account';
       case 'forgot':
-        return 'Reset your password';
+        return 'Forgot your password?';
       case 'reset':
-        return 'Enter new password';
+        return 'Verify code & reset password';
       default:
         return '';
     }
@@ -133,29 +176,40 @@ const LoginPage = () => {
               </>
             )}
 
-            {(view === 'login' || view === 'register' || view === 'forgot') && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Email address</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                />
-              </div>
-            )}
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Email address</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+              />
+            </div>
 
             {view === 'reset' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700">Reset Token</label>
+                <div className="flex justify-between items-center">
+                  <label className="block text-sm font-medium text-gray-700">6-Digit Code</label>
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={loading || resendCooldown > 0}
+                    className="text-sm font-medium text-blue-600 hover:text-blue-500 disabled:text-gray-400"
+                  >
+                    {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+                  </button>
+                </div>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
                   required
-                  value={resetToken}
-                  onChange={(e) => setResetToken(e.target.value)}
-                  className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Paste token here"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm tracking-[0.4em] text-center font-mono text-lg"
+                  placeholder="000000"
                 />
               </div>
             )}
@@ -183,6 +237,7 @@ const LoginPage = () => {
                 <input
                   type="password"
                   required
+                  minLength={view === 'reset' ? 6 : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
@@ -190,18 +245,17 @@ const LoginPage = () => {
               </div>
             )}
 
-            {view === 'register' && (
-              <div className="flex items-center">
+            {view === 'reset' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Confirm New Password</label>
                 <input
-                  id="admin-checkbox"
-                  type="checkbox"
-                  checked={isAdmin}
-                  onChange={(e) => setIsAdmin(e.target.checked)}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="mt-1 appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 />
-                <label htmlFor="admin-checkbox" className="ml-2 block text-sm text-gray-900">
-                  Register as Super Admin (For testing)
-                </label>
               </div>
             )}
 
@@ -224,7 +278,7 @@ const LoginPage = () => {
                   : view === 'register'
                   ? 'Register'
                   : view === 'forgot'
-                  ? 'Send Reset Link'
+                  ? 'Send 6-Digit Code'
                   : 'Reset Password'}
               </button>
             </div>

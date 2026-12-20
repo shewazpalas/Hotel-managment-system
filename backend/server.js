@@ -23,7 +23,18 @@ import errorHandler from "./Middleware/errorMiddleware.js";
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
+const corsOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean)
+    : true;
+
+app.use(
+    cors({
+        origin: corsOrigins,
+        credentials: true,
+    })
+);
 app.use(express.json());
 app.use((req, res, next) => {
     console.log(`[DEBUG] Incoming request: ${req.method} ${req.url}`);
@@ -45,7 +56,7 @@ app.use("/", contactRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-await redis.connect();
+await redis.connectRedis();
 
 const enableTls = process.env.ENABLE_TLS === "true";
 const keyPath = path.resolve(process.env.SSL_KEY_PATH || "./certs/key.pem");

@@ -44,7 +44,7 @@ const createBooking = asyncHandler(async (req, res) => {
         }),
     ]);
 
-    await redis.del("cache:rooms");
+    await redis.delCache("cache:rooms");
 
     try {
         await prisma.invoice.create({
@@ -169,7 +169,7 @@ const updateBookingStatus = asyncHandler(async (req, res) => {
             where: { id: booking.roomId },
             data: { isAvailable: true },
         });
-        await redis.del("cache:rooms");
+        await redis.delCache("cache:rooms");
     }
 
     res.json(booking);

@@ -26,11 +26,9 @@ const Navbar = () => {
   }, []);
 
   const handleLogout = async () => {
-    const currentToken = localStorage.getItem('token');
-    const currentRefreshToken = localStorage.getItem('refreshToken');
     try {
-      if (currentToken || currentRefreshToken) {
-        await AuthApi.logoutUser(currentToken, currentRefreshToken);
+      if (user) {
+        await AuthApi.logoutUser();
       }
     } catch {
       // Clear local session even if server logout request fails

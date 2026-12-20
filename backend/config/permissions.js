@@ -51,7 +51,7 @@ const getPermissionsForRole = async (role) => {
     }
 
     const cacheKey = `perms:${role}`;
-    const cached = await redis.get(cacheKey);
+    const cached = await redis.getCache(cacheKey);
     if (Array.isArray(cached)) {
         return cached;
     }
@@ -61,7 +61,7 @@ const getPermissionsForRole = async (role) => {
         select: { permission: true },
     });
     const list = perms.map((p) => p.permission);
-    await redis.set(cacheKey, list, PERMS_CACHE_TTL_SECONDS);
+    await redis.setCache(cacheKey, list, PERMS_CACHE_TTL_SECONDS);
     return list;
 }
 
@@ -70,7 +70,7 @@ const getPermissionsForRole = async (role) => {
  */
 const invalidateRolePermissionsCache = async (role) => {
     if (!role) return;
-    await redis.del(`perms:${role}`);
+    await redis.delCache(`perms:${role}`);
 }
 
 export default {

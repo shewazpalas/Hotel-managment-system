@@ -9,7 +9,7 @@ const CACHE_TTL_SECONDS = 60;
  * Fetches all available menu items.
  */
 const getMenu = asyncHandler(async (req, res) => {
-    const cached = await redis.get(MENU_CACHE_KEY);
+    const cached = await redis.getCache(MENU_CACHE_KEY);
     if (cached) {
         return res.json(cached);
     }
@@ -17,7 +17,7 @@ const getMenu = asyncHandler(async (req, res) => {
     const menu = await prisma.menuItem.findMany({
         where: { isAvailable: true },
     });
-    await redis.set(MENU_CACHE_KEY, menu, CACHE_TTL_SECONDS);
+    await redis.setCache(MENU_CACHE_KEY, menu, CACHE_TTL_SECONDS);
     res.json(menu);
 });
 
@@ -33,7 +33,7 @@ const createMenuItem = asyncHandler(async (req, res) => {
     const item = await prisma.menuItem.create({
         data: { name, description, price: parseFloat(price), category, imageUrl, isAvailable },
     });
-    await redis.del(MENU_CACHE_KEY);
+    await redis.delCache(MENU_CACHE_KEY);
     res.status(201).json(item);
 });
 
@@ -51,7 +51,7 @@ const updateMenuItem = asyncHandler(async (req, res) => {
         where: { id },
         data: { name, description, price: parseFloat(price), category, imageUrl, isAvailable },
     });
-    await redis.del(MENU_CACHE_KEY);
+    await redis.delCache(MENU_CACHE_KEY);
     res.json(item);
 });
 
@@ -67,7 +67,7 @@ const deleteMenuItem = asyncHandler(async (req, res) => {
         where: { id: parseInt(req.params.id) },
         data: { isAvailable: false },
     });
-    await redis.del(MENU_CACHE_KEY);
+    await redis.delCache(MENU_CACHE_KEY);
     res.json({ message: "Menu item removed" });
 });
 

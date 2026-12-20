@@ -14,17 +14,11 @@ const refreshAccessToken = async () => {
         return activeRefreshPromise;
     }
 
-    const storedRefreshToken = localStorage.getItem("refreshToken");
-    if (!storedRefreshToken) {
-        return null;
-    }
-
     activeRefreshPromise = (async () => {
         try {
             const res = await fetch(`${API_BASE_URL}/refresh-token`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ refreshToken: storedRefreshToken }),
+                credentials: "include",
             });
 
             if (!res.ok) {
@@ -32,21 +26,17 @@ const refreshAccessToken = async () => {
                 return null;
             }
 
-            const data = await res.json();
-            if (!data?.token) {
+            const data = await res.json().catch(() => null);
+            if (!data?.user) {
                 clearSession();
                 return null;
             }
 
-            localStorage.setItem("token", data.token);
-            if (data.refreshToken) {
-                localStorage.setItem("refreshToken", data.refreshToken);
-            }
-            if (data.user) {
-                localStorage.setItem("user", JSON.stringify(data.user));
-            }
+            localStorage.setItem("user", JSON.stringify(data.user));
+            localStorage.removeItem("token");
+            localStorage.removeItem("refreshToken");
             window.dispatchEvent(new Event("auth-change"));
-            return data.token;
+            return data.user;
         } catch {
             clearSession();
             return null;
@@ -56,6 +46,45 @@ const refreshAccessToken = async () => {
     })();
 
     return activeRefreshPromise;
+};
+
+const shouldRefreshSession = (res, data, token) =>
+    Boolean(token) &&
+    (res.status === 401 || (res.status === 403 && data?.message === "Invalid or expired token"));
+
+const buildApiErrorMessage = (res, data) =>
+    data?.message && data?.error && data.message !== data.error
+        ? `${data.message}: ${data.error}`
+        : data?.message || data?.error || `Request failed with status ${res.status}`;
+
+/**
+ * Executes a fetch factory and retries once after refreshing HttpOnly cookies on expired auth.
+ */
+const fetchWithRefresh = async (sendRequest, { token = false, allowNoContent = false } = {}) => {
+    let res = await sendRequest();
+
+    if (allowNoContent && res.status === 204) {
+        return null;
+    }
+
+    let data = await res.json().catch(() => null);
+
+    if (!res.ok && shouldRefreshSession(res, data, token)) {
+        const refreshed = await refreshAccessToken();
+        if (refreshed) {
+            res = await sendRequest();
+            if (allowNoContent && res.status === 204) {
+                return null;
+            }
+            data = await res.json().catch(() => null);
+        }
+    }
+
+    if (!res.ok) {
+        throw new Error(buildApiErrorMessage(res, data));
+    }
+
+    return data;
 };
 
 /**
@@ -73,5 +102,6 @@ const asyncHandler = (fn) => async (...args) => {
 export default {
     API_BASE_URL,
     refreshAccessToken,
+    fetchWithRefresh,
     asyncHandler,
 };

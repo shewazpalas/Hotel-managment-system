@@ -11,11 +11,7 @@ router.post("/bookings/:id/pay", authenticateToken, BookingController.payBooking
 router.get("/my-bookings", authenticateToken, BookingController.getMyBookings);
 
 router.get("/admin/bookings", authenticateToken, requireManageBookings, BookingController.getAdminBookings);
-router.patch(
-    "/admin/bookings/:id/status",
-    authenticateToken,
-    requireManageBookings,
-    BookingController.updateBookingStatus
+router.patch( "/admin/bookings/:id/status",authenticateToken,requireManageBookings,BookingController.updateBookingStatus
 );
 router.delete("/admin/bookings/:id", authenticateToken, requireManageBookings, BookingController.deleteBooking);
 

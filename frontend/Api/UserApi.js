@@ -1,129 +1,74 @@
 import client from "./client.js";
 
-const { API_BASE_URL, refreshAccessToken, asyncHandler } = client;
+const { API_BASE_URL, fetchWithRefresh, asyncHandler } = client;
 
-const getEmployees = asyncHandler(async (token) => {
-    const res = await fetch(`${API_BASE_URL}/employees`, {
-        method: "GET",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+const getEmployees = asyncHandler(async (token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/employees`, {
+                method: "GET",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token }
+    )
+);
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
+const createEmployee = asyncHandler(async (payload, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/employees`, {
+                method: "POST",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        { token }
+    )
+);
 
-    return data;
-});
+const updateEmployee = asyncHandler(async (id, payload, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/employees/${id}`, {
+                method: "PUT",
+                credentials: "include",
+                headers:
+                    typeof token === "string" && token
+                        ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+                        : { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        { token }
+    )
+);
 
-const createEmployee = asyncHandler(async (payload, token) => {
-    const res = await fetch(`${API_BASE_URL}/employees`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-    });
+const deleteEmployee = asyncHandler(async (id, token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/employees/${id}`, {
+                method: "DELETE",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token, allowNoContent: true }
+    )
+);
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const updateEmployee = asyncHandler(async (id, payload, token) => {
-    const res = await fetch(`${API_BASE_URL}/employees/${id}`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const deleteEmployee = asyncHandler(async (id, token) => {
-    const res = await fetch(`${API_BASE_URL}/employees/${id}`, {
-        method: "DELETE",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    if (res.status === 204) {
-        return null;
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
-
-const getAdminStats = asyncHandler(async (token) => {
-    const res = await fetch(`${API_BASE_URL}/admin/stats`, {
-        method: "GET",
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        if ((res.status === 401 || res.status === 403) && token) {
-            await refreshAccessToken();
-        }
-        const detail =
-            data?.message && data?.error && data.message !== data.error
-                ? `${data.message}: ${data.error}`
-                : data?.message || data?.error || `Request failed with status ${res.status}`;
-        throw new Error(detail);
-    }
-
-    return data;
-});
+const getAdminStats = asyncHandler(async (token) =>
+    fetchWithRefresh(
+        () =>
+            fetch(`${API_BASE_URL}/admin/stats`, {
+                method: "GET",
+                credentials: "include",
+                headers: typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {},
+            }),
+        { token }
+    )
+);
 
 export default {
     getEmployees,

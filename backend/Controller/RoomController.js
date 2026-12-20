@@ -22,7 +22,7 @@ const createRoom = asyncHandler(async (req, res) => {
             isAvailable: true,
         },
     });
-    await redis.del(ROOMS_CACHE_KEY);
+    await redis.delCache(ROOMS_CACHE_KEY);
     res.status(201).json(room);
 });
 
@@ -30,7 +30,7 @@ const createRoom = asyncHandler(async (req, res) => {
  * Fetches all rooms ordered by room number ascending.
  */
 const getRooms = asyncHandler(async (req, res) => {
-    const cached = await redis.get(ROOMS_CACHE_KEY);
+    const cached = await redis.getCache(ROOMS_CACHE_KEY);
     if (cached) {
         return res.json(cached);
     }
@@ -38,7 +38,7 @@ const getRooms = asyncHandler(async (req, res) => {
     const rooms = await prisma.room.findMany({
         orderBy: { roomNumber: "asc" },
     });
-    await redis.set(ROOMS_CACHE_KEY, rooms, CACHE_TTL_SECONDS);
+    await redis.setCache(ROOMS_CACHE_KEY, rooms, CACHE_TTL_SECONDS);
     res.json(rooms);
 });
 
@@ -56,7 +56,7 @@ const updateRoom = asyncHandler(async (req, res) => {
         where: { id },
         data: { roomNumber, type, price: parseFloat(price) },
     });
-    await redis.del(ROOMS_CACHE_KEY);
+    await redis.delCache(ROOMS_CACHE_KEY);
     res.json(room);
 });
 
@@ -70,7 +70,7 @@ const deleteRoom = asyncHandler(async (req, res) => {
 
     const { id } = req.params;
     await prisma.room.delete({ where: { id } });
-    await redis.del(ROOMS_CACHE_KEY);
+    await redis.delCache(ROOMS_CACHE_KEY);
     res.status(204).send();
 });
 
